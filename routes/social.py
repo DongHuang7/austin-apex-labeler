@@ -499,9 +499,15 @@ def connect_callback(platform, owner):
             short_token = meta_client.exchange_code_for_user_token(code, redirect_uri)
             user_token, expires_at = meta_client.get_long_lived_user_token(short_token)
             pages = meta_client.list_pages(user_token)
+            page_ids = []
+            if not pages:
+                page_ids = meta_client.granted_page_ids(user_token)
+                pages = [meta_client.get_page(pid, user_token) for pid in page_ids]
+                pages = [p for p in pages if p.get("access_token")]
             if not pages:
                 granted = meta_client.list_granted_permissions(user_token)
-                flash(f"No Facebook Pages found for this login. Permissions granted: {', '.join(granted) or 'none'}.", "error")
+                flash(f"No Facebook Pages found for this login. Permissions granted: {', '.join(granted) or 'none'}. "
+                      f"Page ids granted in the login dialog: {', '.join(page_ids) or 'none'}.", "error")
                 return redirect(url_for("social.accounts"))
             # First page is used automatically. If Yifan/Anthony manage more
             # than one Page, this needs a picker — not built yet since we only
