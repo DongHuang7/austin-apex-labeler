@@ -77,6 +77,13 @@ def list_pages(user_token: str) -> list:
 def publish_to_facebook_page(page_id: str, page_access_token: str, message: str,
                              image_url: str = None, image_urls: list = None) -> str:
     """Returns the published post's id."""
+def list_granted_permissions(user_token: str) -> list:
+    """Permissions the user actually granted — for diagnosing an empty Pages list."""
+    resp = requests.get(f"{GRAPH_URL}/me/permissions", params={"access_token": user_token})
+    resp.raise_for_status()
+    return [p["permission"] for p in resp.json().get("data", []) if p.get("status") == "granted"]
+
+
     images = list(dict.fromkeys(image_urls or ([image_url] if image_url else [])))[:3]
     if len(images) > 1:
         media_ids = []
