@@ -18,6 +18,7 @@ GRAPH_API_VERSION = "v21.0"
 GRAPH_URL = f"https://graph.facebook.com/{GRAPH_API_VERSION}"
 
 APP_ID = os.environ.get("META_APP_ID")
+CONFIG_ID = os.environ.get("META_CONFIG_ID")
 APP_SECRET = os.environ.get("META_APP_SECRET")
 
 SCOPES = ["pages_show_list", "pages_manage_posts", "pages_read_engagement", "instagram_content_publish"]
@@ -34,9 +35,15 @@ def build_oauth_url(redirect_uri: str, state: str) -> str:
         "client_id": APP_ID,
         "redirect_uri": redirect_uri,
         "state": state,
-        "scope": ",".join(SCOPES),
         "response_type": "code",
     }
+    if CONFIG_ID:
+        # Facebook Login for Business: permissions and Page/Instagram asset
+        # selection come from the saved Configuration, not a scope list.
+        params["config_id"] = CONFIG_ID
+        params["override_default_response_type"] = "true"
+    else:
+        params["scope"] = ",".join(SCOPES)
     query = "&".join(f"{k}={requests.utils.quote(str(v))}" for k, v in params.items())
     return f"https://www.facebook.com/{GRAPH_API_VERSION}/dialog/oauth?{query}"
 
