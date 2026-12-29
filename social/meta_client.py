@@ -95,6 +95,25 @@ def granted_page_ids(user_token: str) -> list:
     return list(dict.fromkeys(ids))
 
 
+def diagnose_login(user_token: str) -> str:
+    """Compact raw view of what Facebook knows about this login — for debugging
+    an empty Pages list. Contains no tokens."""
+    out = []
+    try:
+        me = requests.get(f"{GRAPH_URL}/me", params={"fields": "id,name", "access_token": user_token}).json()
+        out.append(f"me={me.get('name')}/{me.get('id')}")
+        acc = requests.get(f"{GRAPH_URL}/me/accounts", params={"fields": "id,name", "access_token": user_token}).json()
+        out.append(f"accounts={json.dumps(acc)[:200]}")
+        dbg = requests.get(f"{GRAPH_URL}/debug_token", params={
+            "input_token": user_token, "access_token": f"{APP_ID}|{APP_SECRET}",
+        }).json().get("data", {})
+        out.append(f"granular_scopes={json.dumps(dbg.get('granular_scopes'))[:300]}")
+        out.append(f"type={dbg.get('type')}")
+    except Exception as e:
+        out.append(f"diag_error={e}")
+    return "; ".join(out)
+
+
 def get_page(page_id: str, user_token: str) -> dict:
     resp = requests.get(f"{GRAPH_URL}/{page_id}", params={
         "fields": "id,name,access_token", "access_token": user_token,

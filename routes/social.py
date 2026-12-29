@@ -507,7 +507,8 @@ def connect_callback(platform, owner):
             if not pages:
                 granted = meta_client.list_granted_permissions(user_token)
                 flash(f"No Facebook Pages found for this login. Permissions granted: {', '.join(granted) or 'none'}. "
-                      f"Page ids granted in the login dialog: {', '.join(page_ids) or 'none'}.", "error")
+                      f"Page ids granted in the login dialog: {', '.join(page_ids) or 'none'}. "
+                      f"[{meta_client.diagnose_login(user_token)}]", "error")
                 return redirect(url_for("social.accounts"))
             # First page is used automatically. If Yifan/Anthony manage more
             # than one Page, this needs a picker — not built yet since we only
