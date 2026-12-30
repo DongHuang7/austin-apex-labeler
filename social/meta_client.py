@@ -21,7 +21,7 @@ APP_ID = os.environ.get("META_APP_ID")
 CONFIG_ID = os.environ.get("META_CONFIG_ID")
 APP_SECRET = os.environ.get("META_APP_SECRET")
 
-SCOPES = ["pages_show_list", "pages_manage_posts", "pages_read_engagement", "instagram_content_publish"]
+SCOPES = ["pages_show_list", "pages_manage_posts", "pages_read_engagement", "instagram_basic", "instagram_content_publish"]
 
 
 def is_configured() -> bool:

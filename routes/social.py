@@ -522,16 +522,18 @@ def connect_callback(platform, owner):
             if platform == "instagram_business":
                 ig_resp = requests.get(
                     f"{meta_client.GRAPH_URL}/{page['id']}",
-                    params={"fields": "instagram_business_account", "access_token": page_token},
+                    params={"fields": "instagram_business_account,connected_instagram_account", "access_token": page_token},
                 )
-                ig_data = ig_resp.json().get("instagram_business_account")
+                ig_json = ig_resp.json()
+                ig_data = ig_json.get("instagram_business_account") or ig_json.get("connected_instagram_account")
                 if ig_data:
                     save_account_token(
                         "instagram_business", owner, page_token,
                         external_id=ig_data["id"], display_name=page.get("name"), expires_at=expires_at,
                     )
                 else:
-                    flash(f"Connected Facebook Page '{page.get('name')}' but it has no linked Instagram Business account.", "error")
+                    flash(f"Connected Facebook Page '{page.get('name')}' but it has no linked Instagram Business account. [Facebook replied: {str(ig_json)[:250]}]", "error")
+                    return redirect(url_for("social.accounts"))
 
         elif platform == "linkedin_member":
             token, expires_at = linkedin_client.exchange_code_for_token(code, redirect_uri)
