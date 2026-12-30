@@ -10,6 +10,7 @@ will fail with a clear "not configured" error rather than a confusing one.
 """
 import json
 import os
+import time
 from datetime import datetime, timedelta, timezone
 
 import requests
@@ -139,7 +140,7 @@ def publish_to_facebook_page(page_id: str, page_access_token: str, message: str,
             upload = requests.post(f"{GRAPH_URL}/{page_id}/photos", data={
                 "url": url, "published": "false", "access_token": page_access_token,
             })
-            upload.raise_for_status()
+            _check(upload)
             media_ids.append(upload.json()["id"])
         resp = requests.post(f"{GRAPH_URL}/{page_id}/feed", data={
             "message": message,
@@ -154,8 +155,33 @@ def publish_to_facebook_page(page_id: str, page_access_token: str, message: str,
         resp = requests.post(f"{GRAPH_URL}/{page_id}/feed", data={
             "message": message, "access_token": page_access_token,
         })
-    resp.raise_for_status()
+    _check(resp)
     return resp.json()["id"]
+
+
+def _check(resp):
+    """raise_for_status, but keeps Graph API's error message in the exception."""
+    if not resp.ok:
+        raise requests.HTTPError(f"{resp.status_code} from {resp.url.split('?')[0]}: {resp.text[:400]}", response=resp)
+    return resp
+
+
+def _wait_for_container(container_id: str, token: str, timeout: int = 60) -> None:
+    """Instagram processes the image after /media returns; publishing before the
+    container is FINISHED gives a 400."""
+    deadline = time.time() + timeout
+    while True:
+        st = _check(requests.get(f"{GRAPH_URL}/{container_id}", params={
+            "fields": "status_code,status", "access_token": token,
+        })).json()
+        code = st.get("status_code")
+        if code == "FINISHED":
+            return
+        if code in ("ERROR", "EXPIRED"):
+            raise RuntimeError(f"Instagram could not process the image: {st.get('status') or code}")
+        if time.time() > deadline:
+            raise RuntimeError(f"Instagram media still processing after {timeout}s (status {code}).")
+        time.sleep(2)
 
 
 def publish_to_instagram(ig_user_id: str, page_access_token: str, caption: str,
@@ -171,7 +197,7 @@ def publish_to_instagram(ig_user_id: str, page_access_token: str, caption: str,
             child_resp = requests.post(f"{GRAPH_URL}/{ig_user_id}/media", data={
                 "image_url": url, "is_carousel_item": "true", "access_token": page_access_token,
             })
-            child_resp.raise_for_status()
+            _check(child_resp)
             children.append(child_resp.json()["id"])
         container_resp = requests.post(f"{GRAPH_URL}/{ig_user_id}/media", data={
             "media_type": "CAROUSEL", "children": ",".join(children),
@@ -181,11 +207,12 @@ def publish_to_instagram(ig_user_id: str, page_access_token: str, caption: str,
         container_resp = requests.post(f"{GRAPH_URL}/{ig_user_id}/media", data={
             "image_url": images[0], "caption": caption, "access_token": page_access_token,
         })
-    container_resp.raise_for_status()
+    _check(container_resp)
     container_id = container_resp.json()["id"]
+    _wait_for_container(container_id, page_access_token)
 
     publish_resp = requests.post(f"{GRAPH_URL}/{ig_user_id}/media_publish", data={
         "creation_id": container_id, "access_token": page_access_token,
     })
-    publish_resp.raise_for_status()
+    _check(publish_resp)
     return publish_resp.json()["id"]
